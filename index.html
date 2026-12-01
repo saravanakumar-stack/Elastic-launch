@@ -216,10 +216,10 @@
     .canvas-frame {
       position: relative;
       width: 100%;
-      height: 100%;
+      height: auto;
       max-height: 100%;
       aspect-ratio: 1000 / 580;
-      max-width: calc((100vh - 96px) * (1000 / 580));
+      max-width: min(100%, calc((100vh - 110px) * (1000 / 580)));
       border-radius: 18px;
       overflow: hidden;
       border: 1px solid rgba(56, 189, 248, 0.28);
@@ -279,15 +279,15 @@
 
     /* Overlay Screens */
     .overlay {
-      position: absolute;
+      position: fixed;
       inset: 0;
       display: flex;
       align-items: center;
       justify-content: center;
       padding: 20px;
-      background: rgba(5, 9, 20, 0.78);
-      backdrop-filter: blur(10px);
-      z-index: 10;
+      background: rgba(5, 9, 20, 0.72);
+      backdrop-filter: blur(8px);
+      z-index: 20;
       opacity: 1;
       transition: opacity 0.22s ease;
       overflow-y: auto;
@@ -2539,7 +2539,16 @@
           state.shake = 0;
         }
 
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        const targetW = Math.round(LOGICAL_W * dpr);
+        const targetH = Math.round(LOGICAL_H * dpr);
+        if (canvas.width !== targetW || canvas.height !== targetH) {
+          canvas.width = targetW;
+          canvas.height = targetH;
+        }
+
         ctx.save();
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
         ctx.translate(sx, sy);
         const visualTime = now / 1000;
         drawBackground(visualTime);
@@ -2615,12 +2624,29 @@
       btnMenuSound.addEventListener('click', toggleMute);
       btnMute.addEventListener('click', toggleMute);
 
-      document.getElementById('btnResetProgress').addEventListener('click', () => {
-        if (confirm('Reset all unlocked levels and best scores?')) {
-          saveData = { unlockedLevel: 1, bestScores: {}, stars: {}, muted: saveData.muted };
-          persistSave(saveData);
-          updateMenuPlayButton();
+      const btnResetProgress = document.getElementById('btnResetProgress');
+      let resetArmed = false;
+      let resetArmTimer = null;
+      btnResetProgress.addEventListener('click', () => {
+        if (!resetArmed) {
+          resetArmed = true;
+          btnResetProgress.textContent = 'Click again to confirm reset';
+          clearTimeout(resetArmTimer);
+          resetArmTimer = setTimeout(() => {
+            resetArmed = false;
+            btnResetProgress.textContent = 'Reset Saved Progress';
+          }, 3000);
+          return;
         }
+        clearTimeout(resetArmTimer);
+        resetArmed = false;
+        btnResetProgress.textContent = 'Progress Reset ✓';
+        saveData = { unlockedLevel: 1, bestScores: {}, stars: {}, muted: saveData.muted };
+        persistSave(saveData);
+        updateMenuPlayButton();
+        setTimeout(() => {
+          btnResetProgress.textContent = 'Reset Saved Progress';
+        }, 1400);
       });
 
       document.getElementById('btnHudMenu').addEventListener('click', openMainMenu);
